@@ -1,0 +1,38 @@
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.key
+
+# IDE files
+.vscode/
+.idea/
+
+# Temporary files
+*.log
+*.tmp
+
+# Local backups
+main_backup.py
+
+# Old model artifacts
+xgboost_model.joblib
+feature_columns.joblib
+scaler.joblib
+numerical_imputer.joblib
+categorical_imputer.joblib
+
+# Dataset files
+*.csv
+*.xlsx
+*.zip
