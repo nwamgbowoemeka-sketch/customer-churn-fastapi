@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, field_validator
 from xgboost import XGBClassifier
 
@@ -195,148 +196,96 @@ class CustomerData(BaseModel):
 
 
 # =====================================================
-# 6. HOME ENDPOINT
+# 6. USER INTERFACE HTML TEMPLATE
 # =====================================================
 
-@app.get("/")
-def home():
+HTML_INTERFACE = """
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Churn Prediction</title>
+    <script src="https://tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen py-8 px-4 font-sans">
+    <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-lg overflow-hidden border border-slate-200">
+        
+        <!-- Header -->
+        <div class="bg-indigo-600 px-8 py-6 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+                <h1 class="text-2xl font-bold tracking-tight">Customer Churn Prediction</h1>
+                <p class="text-indigo-100 text-sm mt-1">
+                    Enter customer details below. Only <strong>Account ID</strong> is required; blank fields are automatically imputed.
+                </p>
+            </div>
+            <div class="flex gap-2">
+                <button type="button" id="sampleBtn" class="bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold px-3 py-2 rounded-lg border border-indigo-400 transition">
+                    Fill Sample Data
+                </button>
+                <a href="/docs" target="_blank" class="bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-3 py-2 rounded-lg transition">
+                    API Docs
+                </a>
+            </div>
+        </div>
 
-    return {
-        "message": "Customer Churn Prediction API is running",
-        "model": "XGBoost",
-        "status": "healthy",
-        "features": len(feature_columns)
-    }
+        <!-- Form -->
+        <form id="churnForm" class="p-8 space-y-8">
+            
+            <!-- Section 1: Customer Profile -->
+            <div>
+                <h2 class="text-base font-bold text-slate-800 border-b border-slate-200 pb-2 mb-4">1. Customer Profile</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Account ID *</label>
+                        <input type="number" id="AccountID" required placeholder="e.g., 50001"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none">
+                    </div>
 
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Gender</label>
+                        <select id="Gender" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-indigo-500 focus:outline-none">
+                            <option value="">-- Optional --</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="M">M</option>
+                            <option value="F">F</option>
+                        </select>
+                    </div>
 
-# =====================================================
-# 7. HEALTH ENDPOINT
-# =====================================================
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Marital Status</label>
+                        <select id="Marital_Status" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-indigo-500 focus:outline-none">
+                            <option value="">-- Optional --</option>
+                            <option value="Single">Single</option>
+                            <option value="Married">Married</option>
+                            <option value="Divorced">Divorced</option>
+                        </select>
+                    </div>
 
-@app.get("/health")
-def health():
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">City Tier</label>
+                        <input type="number" step="any" id="City_Tier" placeholder="e.g., 1, 2, or 3"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
+                    </div>
 
-    return {
-        "status": "healthy",
-        "model_loaded": True,
-        "feature_count": len(feature_columns),
-        "prediction_endpoint_ready": True
-    }
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Tenure (Months)</label>
+                        <input type="number" step="any" id="Tenure" placeholder="e.g., 12"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
+                    </div>
 
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Account User Count</label>
+                        <input type="number" step="any" id="Account_user_count" placeholder="e.g., 3"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
+                    </div>
+                </div>
+            </div>
 
-# =====================================================
-# 8. CUSTOMER CHURN PREDICTION ENDPOINT
-# =====================================================
-
-@app.post("/predict")
-def predict(customer: CustomerData):
-
-    try:
-
-        # ---------------------------------------------
-        # Step 1: Convert customer input to DataFrame
-        # ---------------------------------------------
-
-        data = pd.DataFrame([
-            customer.model_dump()
-        ])
-
-        # ---------------------------------------------
-        # Step 2: Convert numerical columns
-        # ---------------------------------------------
-
-        for col in numerical_cols:
-
-            data[col] = pd.to_numeric(
-                data[col],
-                errors="coerce"
-            )
-
-        # ---------------------------------------------
-        # Step 3: Numerical imputation
-        # ---------------------------------------------
-
-        data[numerical_cols] = num_imputer.transform(
-            data[numerical_cols]
-        )
-
-        # ---------------------------------------------
-        # Step 4: Categorical imputation
-        # ---------------------------------------------
-
-        data[categorical_cols] = cat_imputer.transform(
-            data[categorical_cols]
-        )
-
-        # ---------------------------------------------
-        # Step 5: Apply training-time categories
-        # ---------------------------------------------
-
-        for col in categorical_cols:
-
-            data[col] = pd.Categorical(
-                data[col],
-                categories=TRAINING_CATEGORIES[col]
-            )
-
-        # ---------------------------------------------
-        # Step 6: One-hot encoding
-        # ---------------------------------------------
-
-        encoded = pd.get_dummies(
-            data,
-            columns=categorical_cols,
-            drop_first=True
-        )
-
-        # ---------------------------------------------
-        # Step 7: Align the 30 model features
-        # ---------------------------------------------
-
-        encoded = encoded.reindex(
-            columns=feature_columns,
-            fill_value=0
-        ).astype(float)
-
-        # ---------------------------------------------
-        # Step 8: Scale customer features
-        # ---------------------------------------------
-
-        scaled = pd.DataFrame(
-            scaler.transform(encoded),
-            columns=feature_columns
-        )
-
-        # ---------------------------------------------
-        # Step 9: Predict customer churn
-        # ---------------------------------------------
-
-        prediction = int(
-            model.predict(scaled)[0]
-        )
-
-        probability = float(
-            model.predict_proba(scaled)[0][1]
-        )
-
-        # ---------------------------------------------
-        # Step 10: Return prediction
-        # ---------------------------------------------
-
-        return {
-            "AccountID": customer.AccountID,
-            "churn_prediction": prediction,
-            "churn_probability": round(probability, 4),
-            "prediction_label": (
-                "Likely to Churn"
-                if prediction == 1
-                else "Not Likely to Churn"
-            )
-        }
-
-    except Exception as error:
-
-        raise HTTPException(
-            status_code=500,
-            detail="Prediction processing failed."
-        ) from error
+            <!-- Section 2: Account & Spending -->
+            <div>
+                <h2 class="text-base font-bold text-slate-800 border-b border-slate-200 pb-2 mb-4">2. Account & Spending</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Account Segment</label>
