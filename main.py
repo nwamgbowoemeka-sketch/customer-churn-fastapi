@@ -1,4 +1,3 @@
-import base64
 from pathlib import Path
 
 import joblib
@@ -122,10 +121,11 @@ class CustomerData(BaseModel):
 
 
 # =====================================================
-# 6. USER INTERFACE (DYNAMICALLY BUILT IN PYTHON)
+# 6. USER INTERFACE (SAFE PURE PYTHON BUILDER)
 # =====================================================
 
 def build_html_ui() -> str:
+    LT = chr(60)
     sections = [
         ("1. Customer Profile", [
             ("AccountID", "Account ID *", "number", "e.g., 50001", True, None),
@@ -157,49 +157,48 @@ def build_html_ui() -> str:
         ])
     ]
 
-    form_html = ""
+    parts = [
+        f'{LT}!DOCTYPE html>{LT}html lang="en">{LT}head>{LT}meta charset="UTF-8">',
+        f'{LT}meta name="viewport" content="width=device-width, initial-scale=1.0">',
+        f'{LT}title>Customer Churn Prediction{LT}/title>',
+        f'{LT}script src="https://tailwindcss.com">{LT}/script>{LT}/head>',
+        f'{LT}body class="bg-slate-100 min-h-screen py-8 px-4 font-sans">',
+        f'{LT}div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-lg overflow-hidden border border-slate-200">',
+        f'{LT}div class="bg-indigo-600 px-8 py-6 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">',
+        f'{LT}div>{LT}h1 class="text-2xl font-bold">Customer Churn Prediction{LT}/h1>',
+        f'{LT}p class="text-indigo-100 text-sm mt-1">Only Account ID is required; blank fields are automatically imputed.{LT}/p>{LT}/div>',
+        f'{LT}div class="flex gap-2">',
+        f'{LT}button type="button" id="sampleBtn" class="bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold px-3 py-2 rounded-lg border border-indigo-400">Fill Sample Data{LT}/button>',
+        f'{LT}a href="/docs" target="_blank" class="bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-3 py-2 rounded-lg">API Docs{LT}/a>',
+        f'{LT}/div>{LT}/div>',
+        f'{LT}form id="churnForm" class="p-8 space-y-8">'
+    ]
+
     for title, fields in sections:
-        form_html += f'<div><h2 class="text-base font-bold text-slate-800 border-b border-slate-200 pb-2 mb-4">{title}</h2>'
-        form_html += '<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">'
+        parts.append(f'{LT}div>{LT}h2 class="text-base font-bold text-slate-800 border-b border-slate-200 pb-2 mb-4">{title}{LT}/h2>')
+        parts.append(f'{LT}div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">')
         for fid, label, ftype, placeholder, req, opts in fields:
             req_attr = "required" if req else ""
-            form_html += f'<div><label class="block text-xs font-semibold text-slate-600 uppercase mb-1">{label}</label>'
+            parts.append(f'{LT}div>{LT}label class="block text-xs font-semibold text-slate-600 uppercase mb-1">{label}{LT}/label>')
             if ftype == "select":
-                form_html += f'<select id="{fid}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-indigo-500 focus:outline-none">'
-                form_html += '<option value="">-- Optional --</option>'
+                parts.append(f'{LT}select id="{fid}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-indigo-500 focus:outline-none">')
+                parts.append(f'{LT}option value="">-- Optional --{LT}/option>')
                 for opt in opts:
-                    form_html += f'<option value="{opt}">{opt}</option>'
-                form_html += '</select>'
+                    parts.append(f'{LT}option value="{opt}">{opt}{LT}/option>')
+                parts.append(f'{LT}/select>')
             else:
                 step = "1" if fid == "AccountID" else "any"
-                form_html += f'<input type="number" step="{step}" id="{fid}" {req_attr} placeholder="{placeholder}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">'
-            form_html += '</div>'
-        form_html += '</div></div>'
+                parts.append(f'{LT}input type="number" step="{step}" id="{fid}" {req_attr} placeholder="{placeholder}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">')
+            parts.append(f'{LT}/div>')
+        parts.append(f'{LT}/div>{LT}/div>')
 
-    return (
-        '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">'
-        '<meta name="viewport" content="width=device-width, initial-scale=1.0">'
-        '<title>Customer Churn Prediction</title>'
-        '<script src="https://tailwindcss.com"></script></head>'
-        '<body class="bg-slate-100 min-h-screen py-8 px-4 font-sans">'
-        '<div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-lg overflow-hidden border border-slate-200">'
-        '<div class="bg-indigo-600 px-8 py-6 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">'
-        '<div><h1 class="text-2xl font-bold">Customer Churn Prediction</h1>'
-        '<p class="text-indigo-100 text-sm mt-1">Only Account ID is required; blank fields are automatically imputed.</p></div>'
-        '<div class="flex gap-2">'
-        '<button type="button" id="sampleBtn" class="bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold px-3 py-2 rounded-lg border border-indigo-400">Fill Sample Data</button>'
-        '<a href="/docs" target="_blank" class="bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-3 py-2 rounded-lg">API Docs</a>'
-        '</div></div>'
-        f'<form id="churnForm" class="p-8 space-y-8">{form_html}'
-        '<div class="flex flex-col sm:flex-row gap-3 pt-4 border-t border-slate-200">'
-        '<button type="submit" id="submitBtn" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-6 rounded-xl shadow-sm">Predict Customer Churn</button>'
-        '<button type="reset" id="resetBtn" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-3 px-6 rounded-xl">Clear Form</button>'
-        '</div></form>'
-        '<div id="resultBox" class="hidden mx-8 mb-8 p-6 rounded-xl border-2">'
-        '<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">'
-        '<div><p id="resultAccount" class="text-xs font-bold uppercase tracking-wider opacity-75"></p>'
-        '<h3 id="resultLabel" class="text-2xl font-extrabold mt-1"></h3></div>'
-        '<div class="sm:text-right"><p class="text-xs font-bold uppercase tracking-wider opacity-75">Churn Probability</p>'
-        '<p id="resultProb" class="text-3xl font-extrabold mt-1"></p></div>'
-        '</div></div></div>'
-        '<script>'
+    parts.extend([
+        f'{LT}div class="flex flex-col sm:flex-row gap-3 pt-4 border-t border-slate-200">',
+        f'{LT}button type="submit" id="submitBtn" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-6 rounded-xl shadow-sm">Predict Customer Churn{LT}/button>',
+        f'{LT}button type="reset" id="resetBtn" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-3 px-6 rounded-xl">Clear Form{LT}/button>',
+        f'{LT}/div>{LT}/form>',
+        f'{LT}div id="resultBox" class="hidden mx-8 mb-8 p-6 rounded-xl border-2">',
+        f'{LT}div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">',
+        f'{LT}div>{LT}p id="resultAccount" class="text-xs font-bold uppercase tracking-wider opacity-75">{LT}/p>',
+        f'{LT}h3 id="resultLabel" class="text-2xl font-extrabold mt-1">{LT}/h3>{LT}/div>',
+        f'{LT}div class="sm:text-right">{LT}p class="text-xs font-bold uppercase tracking-wider opacity-75">Churn Probability{LT}/p>',
