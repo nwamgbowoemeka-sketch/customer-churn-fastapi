@@ -177,3 +177,92 @@ def build_html_ui() -> str:
         'box.className="mx-8 mb-8 p-6 rounded-xl border-2 "+(data.churn_prediction===1?"bg-red-50 border-red-300 text-red-900":"bg-emerald-50 border-emerald-300 text-emerald-900");'
         'document.getElementById("resultAccount").textContent="Account ID: "+data.AccountID;'
         'document.getElementById("resultLabel").textContent=data.prediction_label;'
+                'document.getElementById("resultProb").textContent=(data.churn_probability*100).toFixed(2)+"%";'
+        '}catch(err){alert("Error: "+err.message);}finally{btn.disabled=false;btn.textContent="Predict Customer Churn";}});'
+    )
+
+    html.append(
+        f'<div class="pt-4 border-t border-slate-200 flex flex-col sm:flex-row gap-3 justify-end">'
+        f'<button type="reset" id="resetBtn" class="px-5 py-2.5 rounded-lg border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-50">Clear Form</button>'
+        f'<button type="submit" id="submitBtn" class="px-6 py-2.5 rounded-lg bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700">Predict Customer Churn</button>'
+        f'</div></form>'
+        f'<div id="resultBox" class="hidden mx-8 mb-8 p-6 rounded-xl border-2">'
+        f'<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">'
+        f'<div><p id="resultAccount" class="text-xs font-bold uppercase tracking-wider opacity-75"></p>'
+        f'<h3 id="resultLabel" class="text-2xl font-extrabold mt-1"></h3></div>'
+        f'<div class="sm:text-right"><p class="text-xs font-semibold uppercase opacity-75">Churn Probability</p>'
+        f'<p id="resultProb" class="text-3xl font-black"></p></div>'
+        f'</div></div></div>'
+        f'{S_OPEN}>{js}{S_CLOSE}</body></html>'
+    )
+    return "".join(html)
+
+
+@app.get("/", response_class=HTMLResponse)
+def home():
+    return build_html_ui()
+
+
+@app.get("/health")
+def health():
+    return {
+        "status": "healthy",
+        "model_loaded": True,
+        "feature_count": len(feature_columns),
+        "prediction_endpoint_ready": True
+    }
+
+
+@app.post("/predict")
+def predict(customer: CustomerData):
+    try:
+        data = pd.DataFrame([customer.model_dump()])
+
+        for col in numerical_cols:
+            data[col] = pd.to_numeric(data[col], errors="coerce")
+
+        data[numerical_cols] = num_imputer.transform(data[numerical_cols])
+        data[categorical_cols] = cat_imputer.transform(data[categorical_cols])
+
+        for col in categorical_cols:
+            data[col] = pd.Categorical(
+                data[col],
+                categories=TRAINING_CATEGORIES[col]
+            )
+
+        encoded = pd.get_dummies(
+            data,
+            columns=categorical_cols,
+            drop_first=True
+        )
+
+        encoded = encoded.reindex(
+            columns=feature_columns,
+            fill_value=0
+        ).astype(float)
+
+        scaled = pd.DataFrame(
+            scaler.transform(encoded),
+            columns=feature_columns
+        )
+
+        prediction = int(model.predict(scaled)[0])
+        probability = float(model.predict_proba(scaled)[0][1])
+
+        return {
+            "AccountID": customer.AccountID,
+            "churn_prediction": prediction,
+            "churn_probability": round(probability, 4),
+            "prediction_label": (
+                "Likely to Churn"
+                if prediction == 1
+                else "Not Likely to Churn"
+            )
+        }
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail="Prediction processing failed."
+        ) from error
+
