@@ -28,26 +28,12 @@ app = FastAPI(
 # =====================================================
 
 model = XGBClassifier()
+model.load_model(str(BASE_DIR / "xgboost_model.json"))
 
-model.load_model(
-    str(BASE_DIR / "xgboost_model.json")
-)
-
-feature_columns = list(
-    joblib.load(BASE_DIR / "feature_columns_30.joblib")
-)
-
-scaler = joblib.load(
-    BASE_DIR / "scaler_30.joblib"
-)
-
-num_imputer = joblib.load(
-    BASE_DIR / "numerical_imputer_30.joblib"
-)
-
-cat_imputer = joblib.load(
-    BASE_DIR / "categorical_imputer_30.joblib"
-)
+feature_columns = list(joblib.load(BASE_DIR / "feature_columns_30.joblib"))
+scaler = joblib.load(BASE_DIR / "scaler_30.joblib")
+num_imputer = joblib.load(BASE_DIR / "numerical_imputer_30.joblib")
+cat_imputer = joblib.load(BASE_DIR / "categorical_imputer_30.joblib")
 
 numerical_cols = list(num_imputer.feature_names_in_)
 categorical_cols = list(cat_imputer.feature_names_in_)
@@ -58,48 +44,27 @@ categorical_cols = list(cat_imputer.feature_names_in_)
 # =====================================================
 
 if model.get_booster().feature_names != feature_columns:
-    raise RuntimeError(
-        "XGBoost model features do not match saved feature columns."
-    )
+    raise RuntimeError("XGBoost model features do not match saved feature columns.")
 
 if list(scaler.feature_names_in_) != feature_columns:
-    raise RuntimeError(
-        "Scaler features do not match saved feature columns."
-    )
+    raise RuntimeError("Scaler features do not match saved feature columns.")
 
 EXPECTED_NUMERICAL = [
-    "AccountID",
-    "Tenure",
-    "City_Tier",
-    "CC_Contacted_LY",
-    "Service_Score",
-    "Account_user_count",
-    "CC_Agent_Score",
-    "rev_per_month",
-    "Complain_ly",
-    "rev_growth_yoy",
-    "coupon_used_for_payment",
-    "Day_Since_CC_connect",
-    "cashback"
+    "AccountID", "Tenure", "City_Tier", "CC_Contacted_LY",
+    "Service_Score", "Account_user_count", "CC_Agent_Score",
+    "rev_per_month", "Complain_ly", "rev_growth_yoy",
+    "coupon_used_for_payment", "Day_Since_CC_connect", "cashback"
 ]
 
 EXPECTED_CATEGORICAL = [
-    "Payment",
-    "Gender",
-    "account_segment",
-    "Marital_Status",
-    "Login_device"
+    "Payment", "Gender", "account_segment", "Marital_Status", "Login_device"
 ]
 
 if numerical_cols != EXPECTED_NUMERICAL:
-    raise RuntimeError(
-        "Numerical imputer columns do not match expected columns."
-    )
+    raise RuntimeError("Numerical imputer columns do not match expected columns.")
 
 if categorical_cols != EXPECTED_CATEGORICAL:
-    raise RuntimeError(
-        "Categorical imputer columns do not match expected columns."
-    )
+    raise RuntimeError("Categorical imputer columns do not match expected columns.")
 
 
 # =====================================================
@@ -107,38 +72,14 @@ if categorical_cols != EXPECTED_CATEGORICAL:
 # =====================================================
 
 TRAINING_CATEGORIES = {
-    "Payment": [
-        "Cash on Delivery",
-        "Credit Card",
-        "Debit Card",
-        "E wallet",
-        "UPI"
-    ],
-    "Gender": [
-        "F",
-        "Female",
-        "M",
-        "Male"
-    ],
+    "Payment": ["Cash on Delivery", "Credit Card", "Debit Card", "E wallet", "UPI"],
+    "Gender": ["F", "Female", "M", "Male"],
     "account_segment": [
-        "HNI",
-        "Regular",
-        "Regular +",
-        "Regular Plus",
-        "Super",
-        "Super +",
-        "Super Plus"
+        "HNI", "Regular", "Regular +", "Regular Plus",
+        "Super", "Super +", "Super Plus"
     ],
-    "Marital_Status": [
-        "Divorced",
-        "Married",
-        "Single"
-    ],
-    "Login_device": [
-        "&&&&",
-        "Computer",
-        "Mobile"
-    ]
+    "Marital_Status": ["Divorced", "Married", "Single"],
+    "Login_device": ["&&&&", "Computer", "Mobile"]
 }
 
 
@@ -147,51 +88,35 @@ TRAINING_CATEGORIES = {
 # =====================================================
 
 class CustomerData(BaseModel):
-
     model_config = ConfigDict(extra="forbid")
 
     AccountID: int
-
     Tenure: float | None = None
     City_Tier: float | None = None
     CC_Contacted_LY: float | None = None
-
     Payment: str | None = None
     Gender: str | None = None
-
     Service_Score: float | None = None
     Account_user_count: float | None = None
-
     account_segment: str | None = None
-
     CC_Agent_Score: float | None = None
-
     Marital_Status: str | None = None
-
     rev_per_month: float | None = None
     Complain_ly: float | None = None
     rev_growth_yoy: float | None = None
     coupon_used_for_payment: float | None = None
     Day_Since_CC_connect: float | None = None
     cashback: float | None = None
-
     Login_device: str | None = None
 
     @field_validator(*EXPECTED_CATEGORICAL)
     @classmethod
     def validate_category(cls, value, info):
-
         if value is None:
             return value
-
         allowed = TRAINING_CATEGORIES[info.field_name]
-
         if value not in allowed:
-            raise ValueError(
-                f"Invalid category for {info.field_name}. "
-                f"Allowed values: {allowed}"
-            )
-
+            raise ValueError(f"Invalid category for {info.field_name}. Allowed: {allowed}")
         return value
 
 
@@ -199,8 +124,7 @@ class CustomerData(BaseModel):
 # 6. USER INTERFACE HTML TEMPLATE
 # =====================================================
 
-HTML_INTERFACE = """
-<!DOCTYPE html>
+HTML_INTERFACE = """<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -211,7 +135,6 @@ HTML_INTERFACE = """
 <body class="bg-slate-100 min-h-screen py-8 px-4 font-sans">
     <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-lg overflow-hidden border border-slate-200">
         
-        <!-- Header -->
         <div class="bg-indigo-600 px-8 py-6 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
                 <h1 class="text-2xl font-bold tracking-tight">Customer Churn Prediction</h1>
@@ -229,19 +152,15 @@ HTML_INTERFACE = """
             </div>
         </div>
 
-        <!-- Form -->
         <form id="churnForm" class="p-8 space-y-8">
-            
-            <!-- Section 1: Customer Profile -->
             <div>
                 <h2 class="text-base font-bold text-slate-800 border-b border-slate-200 pb-2 mb-4">1. Customer Profile</h2>
                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Account ID *</label>
                         <input type="number" id="AccountID" required placeholder="e.g., 50001"
-                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none">
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
                     </div>
-
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Gender</label>
                         <select id="Gender" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-indigo-500 focus:outline-none">
@@ -252,7 +171,6 @@ HTML_INTERFACE = """
                             <option value="F">F</option>
                         </select>
                     </div>
-
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Marital Status</label>
                         <select id="Marital_Status" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-indigo-500 focus:outline-none">
@@ -262,19 +180,16 @@ HTML_INTERFACE = """
                             <option value="Divorced">Divorced</option>
                         </select>
                     </div>
-
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">City Tier</label>
                         <input type="number" step="any" id="City_Tier" placeholder="e.g., 1, 2, or 3"
                             class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
                     </div>
-
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Tenure (Months)</label>
                         <input type="number" step="any" id="Tenure" placeholder="e.g., 12"
                             class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
                     </div>
-
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Account User Count</label>
                         <input type="number" step="any" id="Account_user_count" placeholder="e.g., 3"
@@ -283,9 +198,15 @@ HTML_INTERFACE = """
                 </div>
             </div>
 
-            <!-- Section 2: Account & Spending -->
             <div>
                 <h2 class="text-base font-bold text-slate-800 border-b border-slate-200 pb-2 mb-4">2. Account & Spending</h2>
                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Account Segment</label>
+                        <select id="account_segment" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-indigo-500 focus:outline-none">
+                            <option value="">-- Optional --</option>
+                            <option value="Regular">Regular</option>
+                            <option value="Regular +">Regular +</option>
+                            <option value="Regular Plus">Regular Plus</option>
+                            <option value="Super">Super</option>
+                            <option value="Super +">Super +</option>
