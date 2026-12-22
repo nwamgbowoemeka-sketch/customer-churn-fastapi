@@ -1,18 +1,11 @@
 from pathlib import Path
-
 import joblib
 import numpy as np
 import pandas as pd
-
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, field_validator
 from xgboost import XGBClassifier
-
-
-# =====================================================
-# 1. APPLICATION CONFIGURATION
-# =====================================================
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -21,11 +14,6 @@ app = FastAPI(
     description="Customer churn prediction using XGBoost",
     version="1.2.0"
 )
-
-
-# =====================================================
-# 2. LOAD TRAINED MODEL AND PREPROCESSING FILES
-# =====================================================
 
 model = XGBClassifier()
 model.load_model(str(BASE_DIR / "xgboost_model.json"))
@@ -37,11 +25,6 @@ cat_imputer = joblib.load(BASE_DIR / "categorical_imputer_30.joblib")
 
 numerical_cols = list(num_imputer.feature_names_in_)
 categorical_cols = list(cat_imputer.feature_names_in_)
-
-
-# =====================================================
-# 3. VERIFY MODEL AND PREPROCESSING COMPATIBILITY
-# =====================================================
 
 if model.get_booster().feature_names != feature_columns:
     raise RuntimeError("XGBoost model features do not match saved feature columns.")
@@ -66,11 +49,6 @@ if numerical_cols != EXPECTED_NUMERICAL:
 if categorical_cols != EXPECTED_CATEGORICAL:
     raise RuntimeError("Categorical imputer columns do not match expected columns.")
 
-
-# =====================================================
-# 4. TRAINING-TIME CATEGORICAL VALUES
-# =====================================================
-
 TRAINING_CATEGORIES = {
     "Payment": ["Cash on Delivery", "Credit Card", "Debit Card", "E wallet", "UPI"],
     "Gender": ["F", "Female", "M", "Male"],
@@ -82,10 +60,6 @@ TRAINING_CATEGORIES = {
     "Login_device": ["&&&&", "Computer", "Mobile"]
 }
 
-
-# =====================================================
-# 5. CUSTOMER INPUT SCHEMA
-# =====================================================
 
 class CustomerData(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -120,12 +94,9 @@ class CustomerData(BaseModel):
         return value
 
 
-# =====================================================
-# 6. USER INTERFACE (SAFE PURE PYTHON BUILDER)
-# =====================================================
-
 def build_html_ui() -> str:
-    LT = chr(60)
+    S_OPEN = chr(60) + "script"
+    S_CLOSE = chr(60) + "/script>"
     sections = [
         ("1. Customer Profile", [
             ("AccountID", "Account ID *", "number", "e.g., 50001", True, None),
@@ -157,48 +128,52 @@ def build_html_ui() -> str:
         ])
     ]
 
-    parts = [
-        f'{LT}!DOCTYPE html>{LT}html lang="en">{LT}head>{LT}meta charset="UTF-8">',
-        f'{LT}meta name="viewport" content="width=device-width, initial-scale=1.0">',
-        f'{LT}title>Customer Churn Prediction{LT}/title>',
-        f'{LT}script src="https://tailwindcss.com">{LT}/script>{LT}/head>',
-        f'{LT}body class="bg-slate-100 min-h-screen py-8 px-4 font-sans">',
-        f'{LT}div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-lg overflow-hidden border border-slate-200">',
-        f'{LT}div class="bg-indigo-600 px-8 py-6 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">',
-        f'{LT}div>{LT}h1 class="text-2xl font-bold">Customer Churn Prediction{LT}/h1>',
-        f'{LT}p class="text-indigo-100 text-sm mt-1">Only Account ID is required; blank fields are automatically imputed.{LT}/p>{LT}/div>',
-        f'{LT}div class="flex gap-2">',
-        f'{LT}button type="button" id="sampleBtn" class="bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold px-3 py-2 rounded-lg border border-indigo-400">Fill Sample Data{LT}/button>',
-        f'{LT}a href="/docs" target="_blank" class="bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-3 py-2 rounded-lg">API Docs{LT}/a>',
-        f'{LT}/div>{LT}/div>',
-        f'{LT}form id="churnForm" class="p-8 space-y-8">'
+    html = [
+        f'<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">'
+        f'<meta name="viewport" content="width=device-width, initial-scale=1.0">'
+        f'<title>Customer Churn Prediction</title>'
+        f'{S_OPEN} src="https://tailwindcss.com">{S_CLOSE}</head>'
+        f'<body class="bg-slate-100 min-h-screen py-8 px-4 font-sans">'
+        f'<div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-lg overflow-hidden border border-slate-200">'
+        f'<div class="bg-indigo-600 px-8 py-6 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">'
+        f'<div><h1 class="text-2xl font-bold">Customer Churn Prediction</h1>'
+        f'<p class="text-indigo-100 text-sm mt-1">Only Account ID is required; blank fields are automatically imputed.</p></div>'
+        f'<div class="flex gap-2">'
+        f'<button type="button" id="sampleBtn" class="bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold px-3 py-2 rounded-lg border border-indigo-400">Fill Sample Data</button>'
+        f'<a href="/docs" target="_blank" class="bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-3 py-2 rounded-lg">API Docs</a>'
+        f'</div></div><form id="churnForm" class="p-8 space-y-8">'
     ]
 
     for title, fields in sections:
-        parts.append(f'{LT}div>{LT}h2 class="text-base font-bold text-slate-800 border-b border-slate-200 pb-2 mb-4">{title}{LT}/h2>')
-        parts.append(f'{LT}div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">')
+        html.append(f'<div><h2 class="text-base font-bold text-slate-800 border-b border-slate-200 pb-2 mb-4">{title}</h2>')
+        html.append('<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">')
         for fid, label, ftype, placeholder, req, opts in fields:
             req_attr = "required" if req else ""
-            parts.append(f'{LT}div>{LT}label class="block text-xs font-semibold text-slate-600 uppercase mb-1">{label}{LT}/label>')
+            html.append(f'<div><label class="block text-xs font-semibold text-slate-600 uppercase mb-1">{label}</label>')
             if ftype == "select":
-                parts.append(f'{LT}select id="{fid}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-indigo-500 focus:outline-none">')
-                parts.append(f'{LT}option value="">-- Optional --{LT}/option>')
-                for opt in opts:
-                    parts.append(f'{LT}option value="{opt}">{opt}{LT}/option>')
-                parts.append(f'{LT}/select>')
+                opts_html = "".join(f'<option value="{o}">{o}</option>' for o in opts)
+                html.append(f'<select id="{fid}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"><option value="">-- Optional --</option>{opts_html}</select>')
             else:
                 step = "1" if fid == "AccountID" else "any"
-                parts.append(f'{LT}input type="number" step="{step}" id="{fid}" {req_attr} placeholder="{placeholder}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">')
-            parts.append(f'{LT}/div>')
-        parts.append(f'{LT}/div>{LT}/div>')
+                html.append(f'<input type="number" step="{step}" id="{fid}" {req_attr} placeholder="{placeholder}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">')
+            html.append('</div>')
+        html.append('</div></div>')
 
-    parts.extend([
-        f'{LT}div class="flex flex-col sm:flex-row gap-3 pt-4 border-t border-slate-200">',
-        f'{LT}button type="submit" id="submitBtn" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-6 rounded-xl shadow-sm">Predict Customer Churn{LT}/button>',
-        f'{LT}button type="reset" id="resetBtn" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-3 px-6 rounded-xl">Clear Form{LT}/button>',
-        f'{LT}/div>{LT}/form>',
-        f'{LT}div id="resultBox" class="hidden mx-8 mb-8 p-6 rounded-xl border-2">',
-        f'{LT}div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">',
-        f'{LT}div>{LT}p id="resultAccount" class="text-xs font-bold uppercase tracking-wider opacity-75">{LT}/p>',
-        f'{LT}h3 id="resultLabel" class="text-2xl font-extrabold mt-1">{LT}/h3>{LT}/div>',
-        f'{LT}div class="sm:text-right">{LT}p class="text-xs font-bold uppercase tracking-wider opacity-75">Churn Probability{LT}/p>',
+    js = (
+        'const numFields=["Tenure","City_Tier","CC_Contacted_LY","Service_Score","Account_user_count","CC_Agent_Score","rev_per_month","Complain_ly","rev_growth_yoy","coupon_used_for_payment","Day_Since_CC_connect","cashback"];'
+        'const catFields=["Payment","Gender","account_segment","Marital_Status","Login_device"];'
+        'document.getElementById("sampleBtn").addEventListener("click",()=>{'
+        'const s={AccountID:50001,Gender:"Female",Marital_Status:"Single",City_Tier:3,Tenure:1,Account_user_count:4,account_segment:"Regular Plus",Payment:"Debit Card",Login_device:"Mobile",rev_per_month:125.5,rev_growth_yoy:12,cashback:110,coupon_used_for_payment:1,Service_Score:3,CC_Agent_Score:4,CC_Contacted_LY:3,Day_Since_CC_connect:2,Complain_ly:"1"};'
+        'Object.entries(s).forEach(([k,v])=>document.getElementById(k).value=v);});'
+        'document.getElementById("resetBtn").addEventListener("click",()=>document.getElementById("resultBox").classList.add("hidden"));'
+        'document.getElementById("churnForm").addEventListener("submit",async(e)=>{e.preventDefault();'
+        'const btn=document.getElementById("submitBtn"),box=document.getElementById("resultBox");'
+        'btn.disabled=true;btn.textContent="Analyzing...";'
+        'const payload={AccountID:parseInt(document.getElementById("AccountID").value,10)};'
+        'numFields.forEach(f=>{const v=document.getElementById(f).value.trim();payload[f]=v===""?null:parseFloat(v);});'
+        'catFields.forEach(f=>{const v=document.getElementById(f).value.trim();payload[f]=v===""?null:v;});'
+        'try{const res=await fetch("/predict",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});'
+        'const data=await res.json();if(!res.ok)throw new Error(JSON.stringify(data.detail));'
+        'box.className="mx-8 mb-8 p-6 rounded-xl border-2 "+(data.churn_prediction===1?"bg-red-50 border-red-300 text-red-900":"bg-emerald-50 border-emerald-300 text-emerald-900");'
+        'document.getElementById("resultAccount").textContent="Account ID: "+data.AccountID;'
+        'document.getElementById("resultLabel").textContent=data.prediction_label;'
