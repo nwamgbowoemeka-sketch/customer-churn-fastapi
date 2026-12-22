@@ -1,3 +1,4 @@
+import base64
 from pathlib import Path
 
 import joblib
@@ -121,92 +122,84 @@ class CustomerData(BaseModel):
 
 
 # =====================================================
-# 6. USER INTERFACE HTML TEMPLATE
+# 6. USER INTERFACE (DYNAMICALLY BUILT IN PYTHON)
 # =====================================================
 
-HTML_INTERFACE = """<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Customer Churn Prediction</title>
-    <script src="https://tailwindcss.com"></script>
-</head>
-<body class="bg-slate-100 min-h-screen py-8 px-4 font-sans">
-    <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-lg overflow-hidden border border-slate-200">
-        
-        <div class="bg-indigo-600 px-8 py-6 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-                <h1 class="text-2xl font-bold tracking-tight">Customer Churn Prediction</h1>
-                <p class="text-indigo-100 text-sm mt-1">
-                    Enter customer details below. Only <strong>Account ID</strong> is required; blank fields are automatically imputed.
-                </p>
-            </div>
-            <div class="flex gap-2">
-                <button type="button" id="sampleBtn" class="bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold px-3 py-2 rounded-lg border border-indigo-400 transition">
-                    Fill Sample Data
-                </button>
-                <a href="/docs" target="_blank" class="bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-3 py-2 rounded-lg transition">
-                    API Docs
-                </a>
-            </div>
-        </div>
+def build_html_ui() -> str:
+    sections = [
+        ("1. Customer Profile", [
+            ("AccountID", "Account ID *", "number", "e.g., 50001", True, None),
+            ("Gender", "Gender", "select", None, False, ["Male", "Female", "M", "F"]),
+            ("Marital_Status", "Marital Status", "select", None, False, ["Single", "Married", "Divorced"]),
+            ("City_Tier", "City Tier", "number", "e.g., 1, 2, or 3", False, None),
+            ("Tenure", "Tenure (Months)", "number", "e.g., 12", False, None),
+            ("Account_user_count", "Account User Count", "number", "e.g., 3", False, None),
+        ]),
+        ("2. Account & Spending", [
+            ("account_segment", "Account Segment", "select", None, False, [
+                "Regular", "Regular +", "Regular Plus", "Super", "Super +", "Super Plus", "HNI"
+            ]),
+            ("Payment", "Payment Method", "select", None, False, [
+                "Debit Card", "Credit Card", "UPI", "E wallet", "Cash on Delivery"
+            ]),
+            ("Login_device", "Login Device", "select", None, False, ["Mobile", "Computer", "&&&&"]),
+            ("rev_per_month", "Revenue Per Month", "number", "e.g., 150.5", False, None),
+            ("rev_growth_yoy", "YoY Revenue Growth", "number", "e.g., 14", False, None),
+            ("cashback", "Cashback Amount", "number", "e.g., 120.0", False, None),
+            ("coupon_used_for_payment", "Coupons Used", "number", "e.g., 2", False, None),
+        ]),
+        ("3. Support & Satisfaction", [
+            ("Service_Score", "Service Score", "number", "e.g., 3", False, None),
+            ("CC_Agent_Score", "CC Agent Score", "number", "e.g., 4", False, None),
+            ("CC_Contacted_LY", "CC Contacted Last Year", "number", "e.g., 2", False, None),
+            ("Day_Since_CC_connect", "Days Since CC Connect", "number", "e.g., 5", False, None),
+            ("Complain_ly", "Complained Last Year (0 or 1)", "select", None, False, ["0", "1"]),
+        ])
+    ]
 
-        <form id="churnForm" class="p-8 space-y-8">
-            <div>
-                <h2 class="text-base font-bold text-slate-800 border-b border-slate-200 pb-2 mb-4">1. Customer Profile</h2>
-                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Account ID *</label>
-                        <input type="number" id="AccountID" required placeholder="e.g., 50001"
-                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Gender</label>
-                        <select id="Gender" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-indigo-500 focus:outline-none">
-                            <option value="">-- Optional --</option>
-                            <option value="Male">Male</option>
-                            <option value="Female">Female</option>
-                            <option value="M">M</option>
-                            <option value="F">F</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Marital Status</label>
-                        <select id="Marital_Status" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-indigo-500 focus:outline-none">
-                            <option value="">-- Optional --</option>
-                            <option value="Single">Single</option>
-                            <option value="Married">Married</option>
-                            <option value="Divorced">Divorced</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">City Tier</label>
-                        <input type="number" step="any" id="City_Tier" placeholder="e.g., 1, 2, or 3"
-                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Tenure (Months)</label>
-                        <input type="number" step="any" id="Tenure" placeholder="e.g., 12"
-                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Account User Count</label>
-                        <input type="number" step="any" id="Account_user_count" placeholder="e.g., 3"
-                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
-                    </div>
-                </div>
-            </div>
+    form_html = ""
+    for title, fields in sections:
+        form_html += f'<div><h2 class="text-base font-bold text-slate-800 border-b border-slate-200 pb-2 mb-4">{title}</h2>'
+        form_html += '<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">'
+        for fid, label, ftype, placeholder, req, opts in fields:
+            req_attr = "required" if req else ""
+            form_html += f'<div><label class="block text-xs font-semibold text-slate-600 uppercase mb-1">{label}</label>'
+            if ftype == "select":
+                form_html += f'<select id="{fid}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-indigo-500 focus:outline-none">'
+                form_html += '<option value="">-- Optional --</option>'
+                for opt in opts:
+                    form_html += f'<option value="{opt}">{opt}</option>'
+                form_html += '</select>'
+            else:
+                step = "1" if fid == "AccountID" else "any"
+                form_html += f'<input type="number" step="{step}" id="{fid}" {req_attr} placeholder="{placeholder}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">'
+            form_html += '</div>'
+        form_html += '</div></div>'
 
-            <div>
-                <h2 class="text-base font-bold text-slate-800 border-b border-slate-200 pb-2 mb-4">2. Account & Spending</h2>
-                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Account Segment</label>
-                        <select id="account_segment" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-indigo-500 focus:outline-none">
-                            <option value="">-- Optional --</option>
-                            <option value="Regular">Regular</option>
-                            <option value="Regular +">Regular +</option>
-                            <option value="Regular Plus">Regular Plus</option>
-                            <option value="Super">Super</option>
-                            <option value="Super +">Super +</option>
+    return (
+        '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1.0">'
+        '<title>Customer Churn Prediction</title>'
+        '<script src="https://tailwindcss.com"></script></head>'
+        '<body class="bg-slate-100 min-h-screen py-8 px-4 font-sans">'
+        '<div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-lg overflow-hidden border border-slate-200">'
+        '<div class="bg-indigo-600 px-8 py-6 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">'
+        '<div><h1 class="text-2xl font-bold">Customer Churn Prediction</h1>'
+        '<p class="text-indigo-100 text-sm mt-1">Only Account ID is required; blank fields are automatically imputed.</p></div>'
+        '<div class="flex gap-2">'
+        '<button type="button" id="sampleBtn" class="bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold px-3 py-2 rounded-lg border border-indigo-400">Fill Sample Data</button>'
+        '<a href="/docs" target="_blank" class="bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-3 py-2 rounded-lg">API Docs</a>'
+        '</div></div>'
+        f'<form id="churnForm" class="p-8 space-y-8">{form_html}'
+        '<div class="flex flex-col sm:flex-row gap-3 pt-4 border-t border-slate-200">'
+        '<button type="submit" id="submitBtn" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-6 rounded-xl shadow-sm">Predict Customer Churn</button>'
+        '<button type="reset" id="resetBtn" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-3 px-6 rounded-xl">Clear Form</button>'
+        '</div></form>'
+        '<div id="resultBox" class="hidden mx-8 mb-8 p-6 rounded-xl border-2">'
+        '<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">'
+        '<div><p id="resultAccount" class="text-xs font-bold uppercase tracking-wider opacity-75"></p>'
+        '<h3 id="resultLabel" class="text-2xl font-extrabold mt-1"></h3></div>'
+        '<div class="sm:text-right"><p class="text-xs font-bold uppercase tracking-wider opacity-75">Churn Probability</p>'
+        '<p id="resultProb" class="text-3xl font-extrabold mt-1"></p></div>'
+        '</div></div></div>'
+        '<script>'
